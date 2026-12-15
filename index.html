@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Bottle Order — a quick logic game: line up coloured bottles in the secret order.">
+<title>Bottle Order</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 64'><rect x='16' y='3' width='8' height='9' rx='2' fill='%23b07a3c'/><path d='M16.5 11h7v8.5c0 3.2 7.5 4.6 7.5 11.5V54c0 3.4-2.6 6-6 6H15c-3.4 0-6-2.6-6-6V31c0-6.9 7.5-8.3 7.5-11.5z' fill='%233e63dd'/></svg>">
+<style>
+/* =========================================================
+   THEME
+   ========================================================= */
+:root{
+  --bg:#f3efe6; --panel:#fffdf7; --ink:#1c2430; --muted:#5d6775; --line:#e0d8c8;
+  --accent:#2f6f4e; --accent-ink:#ffffff; --good:#1f7a45; --bad:#b3261e;
+  --shadow:0 1px 0 rgba(0,0,0,.06), 0 6px 18px rgba(0,0,0,.08);
+  --glow:none;
+}
+[data-theme="night"]{
+  --bg:#0e141c; --panel:#161e29; --ink:#edf2f8; --muted:#98a6b6; --line:#28323f;
+  --accent:#3fb26e; --accent-ink:#06140c; --good:#5fd08a; --bad:#ff7b72;
+  --shadow:0 1px 0 rgba(0,0,0,.35), 0 8px 22px rgba(0,0,0,.45);
+  --glow:none;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:var(--bg); color:var(--ink);
+  font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  padding:10px 12px 30px;
+  -webkit-tap-highlight-color:transparent;
+}
+#app{max-width:620px;margin:0 auto}
+h1,h2{margin:0}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
+
+/* =========================================================
+   HEADER + CONTROLS
+   ========================================================= */
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.top h1{font-size:21px;letter-spacing:-.01em}
+.tools{display:flex;gap:6px}
+.icon{
+  width:44px;height:44px;border-radius:13px;border:1px solid var(--line);
+  background:var(--panel);color:var(--ink);font-size:18px;display:grid;place-items:center;
+  cursor:pointer;box-shadow:var(--shadow);padding:0;
+}
+.icon:active{transform:translateY(1px)}
+
+.seg{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:4px;box-shadow:var(--shadow)}
+.seg button{
+  flex:1;min-height:44px;border:0;background:transparent;color:var(--muted);
+  border-radius:11px;font-size:13px;font-weight:650;cursor:pointer;padding:0 2px;
+  font-family:inherit;
+}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+
+.bar{display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap}
+.stepper{display:flex;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:4px;box-shadow:var(--shadow)}
+.stepper button{
+  width:44px;height:44px;border:0;background:transparent;color:var(--ink);
+  font-size:22px;line-height:1;cursor:pointer;border-radius:11px;padding:0;font-family:inherit;
+}
+.stepper button:disabled{opacity:.35;cursor:not-allowed}
+.stepper span{min-width:26px;text-align:center;font-weight:750;font-size:18px}
+.statusbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--muted);font-weight:600}
+.statusbar b{color:var(--ink)}
+
+/* =========================================================
+   MASCOT
+   ========================================================= */
+.mascot{
+  display:flex;gap:10px;align-items:flex-start;background:var(--panel);
+  border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin:8px 0 10px;
+  box-shadow:var(--shadow);min-height:58px;
+}
+.mascot .face{font-size:22px;line-height:1.2;flex:0 0 auto}
+#mascotText{font-size:14.5px;font-weight:550}
+
+/* =========================================================
+   PANELS
+   ========================================================= */
+.panel{
+  background:var(--panel);border:1px solid var(--line);border-radius:18px;
+  padding:12px;margin-bottom:10px;box-shadow:var(--shadow);
+}
+.row-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.result{font-size:15px;font-weight:700;color:var(--good);letter-spacing:.02em}
+.toggles{display:flex;gap:6px}
+.chip{
+  min-height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--line);
+  background:transparent;color:var(--muted);font-size:12.5px;font-weight:700;cursor:pointer;
+  font-family:inherit;
+}
+.chip[aria-pressed="true"]{color:var(--ink);border-color:currentColor}
+.chip:disabled{opacity:.4}
+
+/* =========================================================
+   SLOTS
+   ========================================================= */
+.slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(46px,1fr));gap:8px}
+.slot{
+  position:relative;min-height:76px;border:2px dashed var(--line);border-radius:14px;
+  background:rgba(127,127,127,.045);
+  display:flex;align-items:flex-end;justify-content:center;
+  padding:6px 2px 16px;cursor:pointer;user-select:none;
+}
+.slot:not(.empty){border-style:solid;touch-action:none}
+.slot.empty{cursor:default}
+.slot .ph{font-size:20px;color:var(--muted);opacity:.55;align-self:center;margin-bottom:8px}
+.slot .pos{position:absolute;left:0;right:0;bottom:3px;text-align:center;font-size:10px;color:var(--muted);font-weight:700}
+.slot .bottle{height:54px;width:auto;max-width:100%;pointer-events:none}
+.slot.hinted{border-color:var(--good)}
+.slot.revealed{border-color:var(--good);border-style:solid}
+.slot .lock{position:absolute;top:3px;right:5px;font-size:11px;color:var(--good);font-weight:700}
+.slot.drop{animation:drop .22s ease}
+.slot.dragging{opacity:.35}
+
+@keyframes drop{
+  0%{transform:translateY(-14px) scale(.96);opacity:.2}
+  70%{transform:translateY(2px) scale(1.02)}
+  100%{transform:translateY(0) scale(1);opacity:1}
+}
+#slots.shake{animation:shake .42s ease}
+@keyframes shake{
+  0%,100%{transform:translateX(0)}
+  20%{transform:translateX(-6px)}
+  40%{transform:translateX(6px)}
+  60%{transform:translateX(-4px)}
+  80%{transform:translateX(4px)}
+}
+
+/* =========================================================
+   BOTTLES
+   ========================================================= */
+.bottle{display:block}
+body[data-skin="neon"] .bottle{
+  filter:saturate(1.9) brightness(1.18) drop-shadow(0 0 4px rgba(120,200,255,.55));
+}
+body[data-skin="pastel"] .bottle{filter:saturate(.55) brightness(1.22)}
+.nums-off .num{display:none}
+
+/* =========================================================
+   ACTIONS
+   ========================================================= */
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.actions button{
+  min-height:46px;border-radius:12px;border:1px solid var(--line);
+  background:transparent;color:var(--ink);font-size:14px;font-weight:650;cursor:pointer;
+  font-family:inherit;padding:0 6px;
+}
+.actions button.primary{grid-column:1 / -1;background:var(--accent);color:var(--accent-ink);border-color:transparent;font-size:15.5px;font-weight:750}
+.actions button:disabled{opacity:.42;cursor:not-allowed}
+.actions button:active:not(:disabled){transform:translateY(1px)}
+
+/* =========================================================
+   PALETTE
+   ========================================================= */
+.palette{display:grid;grid-template-columns:repeat(auto-fit,minmax(48px,1fr));gap:6px}
+.pal{
+  position:relative;min-height:62px;border-radius:13px;border:1px solid var(--line);
+  background:transparent;cursor:pointer;padding:4px 2px 2px;display:flex;align-items:center;justify-content:center;
+  font-family:inherit;
+}
+.pal .bottle{height:46px;width:auto}
+.pal .key{
+  position:absolute;bottom:2px;right:5px;font-size:9.5px;font-weight:700;color:var(--muted);
+  background:var(--panel);border-radius:4px;padding:0 3px;line-height:1.35;
+}
+.pal:disabled{opacity:.28;cursor:not-allowed}
+.pal:active:not(:disabled){transform:translateY(1px)}
+
+/* =========================================================
+   HISTORY
+   ========================================================= */
+.history{display:flex;flex-direction:column;gap:6px;max-height:230px;overflow-y:auto}
+.history .empty{font-size:13px;color:var(--muted);margin:2px 0}
+.hrow{display:flex;align-items:center;gap:8px;background:rgba(127,127,127,.06);border-radius:10px;padding:4px 8px}
+.hguard{display:flex;gap:3px;flex:1;min-width:0}
+.hb .bottle{height:26px;width:auto}
+.hgap{width:14px;height:1px}
+.hscore{font-size:13px;font-weight:750;color:var(--ink);flex:0 0 auto}
+.hrow.top-row{outline:1px solid var(--line)}
+
+/* =========================================================
+   MODAL
+   ========================================================= */
+.overlay{
+  position:fixed;inset:0;background:rgba(8,12,18,.55);display:flex;align-items:center;
+  justify-content:center;padding:16px;z-index:50;
+}
+.overlay[hidden]{display:none}
+.card{
+  position:relative;background:var(--panel);color:var(--ink);border-radius:20px;
+  border:1px solid var(--line);max-width:520px;width:100%;max-height:86vh;overflow:auto;
+  padding:18px 18px 16px;box-shadow:0 20px 50px rgba(0,0,0,.4);
+}
+.card h2{font-size:11px;letter-spacing:.12em}
+.card h3{font-size:19px;margin:2px 0 10px}
+.card p,.card li{font-size:14px;line-height:1.5}
+.card ul{padding-left:18px;margin:6px 0 10px}
+.card .x{
+  position:absolute;top:10px;right:10px;width:40px;height:40px;border-radius:12px;
+  border:1px solid var(--line);background:transparent;color:var(--ink);font-size:18px;cursor:pointer;
+}
+.card .done{
+  width:100%;min-height:46px;border-radius:12px;border:0;background:var(--accent);
+  color:var(--accent-ink);font-weight:750;font-size:15px;cursor:pointer;margin-top:6px;
+}
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 4px}
+.stat{background:rgba(127,127,127,.08);border-radius:12px;padding:10px 12px}
+.stat b{display:block;font-size:22px;line-height:1.15}
+.stat span{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:700}
+.skins{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.skin{
+  border:2px solid var(--line);border-radius:14px;background:transparent;color:var(--ink);
+  padding:8px 4px;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;
+  align-items:center;gap:4px;min-height:96px;
+}
+.skin[aria-pressed="true"]{border-color:var(--accent)}
+.skin:disabled{opacity:.45;cursor:not-allowed}
+.skin .prev{display:flex;gap:2px}
+.skin .prev .bottle{height:34px;width:auto}
+.skin .nm{font-size:12.5px;font-weight:700}
+.skin .req{font-size:10.5px;color:var(--muted);font-weight:600}
+
+/* =========================================================
+   CONFETTI
+   ========================================================= */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:40;width:100%;height:100%}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important}
+}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body data-skin="glass">
+
+<svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="bottleGlass" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".55"/>
+      <stop offset=".32" stop-color="#ffffff" stop-opacity=".06"/>
+      <stop offset=".68" stop-color="#000000" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity=".24"/>
+    </linearGradient>
+  </defs>
+</svg>
+
+<div id="app">
+  <header class="top">
+    <h1>Bottle Order</h1>
+    <div class="tools">
+      <button class="icon" id="btnTheme" aria-label="Switch day or night theme" title="Theme">☾</button>
+      <button class="icon" id="btnSound" aria-label="Toggle sound" aria-pressed="false" title="Sound">🔇</button>
+      <button class="icon" id="btnStats" aria-label="Statistics" title="Stats">▤</button>
+      <button class="icon" id="btnHelp" aria-label="How to play" title="How to play">?</button>
+    </div>
+  </header>
+
+  <div class="modes seg" role="group" aria-label="Game mode">
+    <button data-mode="classic" aria-pressed="true">Classic</button>
+    <button data-mode="challenge" aria-pressed="false">Challenge</button>
+    <button data-mode="timed" aria-pressed="false">Timed</button>
+    <button data-mode="daily" aria-pressed="false">Daily</button>
+  </div>
+
+  <div class="bar">
+    <div class="stepper" role="group" aria-label="Number of bottles">
+      <button id="nMinus" aria-label="Fewer bottles">−</button>
+      <span id="nVal" aria-live="polite">6</span>
+      <button id="nPlus" aria-label="More bottles">+</button>
+    </div>
+    <div class="statusbar">
+      <span id="tries">Tries 0</span>
+      <span id="timeWrap" hidden>⏱ <b id="timer">--</b></span>
+      <span id="hintInfo">Hints 2/2</span>
+    </div>
+  </div>
+
+  <div class="mascot" role="status" aria-live="polite">
+    <span class="face" aria-hidden="true">🍾</span>
+    <span id="mascotText">Line up the bottles — pick a colour to start.</span>
+  </div>
+
+  <section class="panel">
+    <div class="row-head"><h2>Your order</h2><span id="result" class="result" hidden></span></div>
+    <div id="slots" class="slots"></div>
+    <div class="actions">
+      <button id="btnCheck" class="primary">Check order</button>
+      <button id="btnUndo">Undo</button>
+      <button id="btnClear">Clear</button>
+      <button id="btnHint">Hint (2)</button>
+      <button id="btnGiveUp">Give up</button>
+      <button id="btnNew">New game</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="row-head"><h2>Bottles</h2>
+      <div class="toggles">
+        <button id="btnNums" class="chip" aria-pressed="true" title="Show or hide numbers on the bottles">123</button>
+        <button id="btnSkins" class="chip" title="Bottle skins">Skins</button>
+      </div>
+    </div>
+    <div id="palette" class="palette"></div>
+  </section>
+
+  <section class="panel">
+    <div class="row-head"><h2>History</h2><span class="chip" id="histCount" style="border:0;cursor:default"></span></div>
+    <div id="history" class="history"></div>
+  </section>
+</div>
+
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<div id="overlay" class="overlay" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <button class="x" id="modalClose" aria-label="Close">✕</button>
+    <h2 id="modalTitle">Bottle Order</h2>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* =========================================================================
+   BOTTLE ORDER — single-file logic game
+   Sections: state · storage · audio · secret · game flow · rendering ·
+             input · drag & drop · modals · init
+   ========================================================================= */
+
+/* ------------------------------------------------------------------ state */
+const COLORS = [
+  { name: 'Red',    hex: '#e5484d' },
+  { name: 'Orange', hex: '#f76b15' },
+  { name: 'Yellow', hex: '#f0b429' },
+  { name: 'Green',  hex: '#3f9e4d' },
+  { name: 'Teal',   hex: '#12a594' },
+  { name: 'Blue',   hex: '#3e63dd' },
+  { name: 'Purple', hex: '#8e4ec6' },
+  { name: 'Pink',   hex: '#e93d82' },
+  { name: 'Brown',  hex: '#8d6e63' },
+  { name: 'Slate',  hex: '#6b7a8f' }
+];
+const LABELS = ['1','2','3','4','5','6','7','8','9','0'];
+const N_MIN = 3, N_MAX = 10, N_DEFAULT = 6;
+const HINTS_PER_GAME = 2;
+const SKINS = [
+  { id: 'glass',  name: 'Glass',  req: 0 },
+  { id: 'neon',   name: 'Neon',   req: 3 },
+  { id: 'pastel', name: 'Pastel', req: 6 }
+];
+const MODES = ['classic', 'challenge', 'timed', 'daily'];
+
+const G = {
+  N: N_DEFAULT, mode: 'classic', skin: 'glass', nums: true, theme: 'day', muted: true,
+  secret: [], slots: [], hinted: [], tries: 0, maxTries: Infinity,
+  timeLimit: 0, timeLeft: 0, startedAt: 0, elapsed: 0, timer: null,
+  history: [], over: false, won: false, revealed: false, stars: 0,
+  hintsLeft: HINTS_PER_GAME, hintsUsed: 0, daily: false, dailyKey: '',
+  rnd: null, drop: null, msgIdx: -1
+};
+let STATS = { played: 0, wins: 0, streak: 0, bestStreak: 0, bestTries: {}, dailyKey: '', dailyTries: 0 };
+let suppressClick = false;
+let drag = null;
+
+/* ---------------------------------------------------------------- storage */
+const store = {
+  get(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw === null ? fallback : JSON.parse(raw);
+    } catch (e) { return fallback; }
+  },
+  set(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* private mode */ }
+  }
+};
+
+function loadStats() {
+  const s = store.get('bo_stats', null);
+  if (s && typeof s === 'object') {
+    STATS = Object.assign(STATS, s);
+    if (!STATS.bestTries || typeof STATS.bestTries !== 'object') STATS.bestTries = {};
+  }
+}
+function saveStats() { store.set('bo_stats', STATS); }
+
+/* ------------------------------------------------------------------ audio */
+let AC = null;
+function sfx(kind) {
+  if (G.muted) return;
+  try {
+    const Ctor = window.AudioContext || window.webkitAudioContext;
+    if (!Ctor) return;
+    if (!AC) AC = new Ctor();
+    if (AC.state === 'suspended') AC.resume();
+    const t = AC.currentTime;
+    const tone = (freq, start, dur, type, gain) => {
+      const o = AC.createOscillator(), g = AC.createGain();
+      o.type = type || 'sine';
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t + start);
+      g.gain.exponentialRampToValueAtTime(gain || 0.07, t + start + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + start + dur);
+      o.connect(g); g.connect(AC.destination);
+      o.start(t + start); o.stop(t + start + dur + 0.03);
+    };
+    if (kind === 'place') tone(620, 0, 0.08, 'triangle', 0.06);
+    else if (kind === 'check') { tone(440, 0, 0.09, 'sine', 0.06); tone(587, 0.09, 0.12, 'sine', 0.06); }
+    else if (kind === 'win') { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.11, 0.22, 'triangle', 0.08)); }
+    else if (kind === 'lose') { [330, 262, 196].forEach((f, i) => tone(f, i * 0.14, 0.28, 'sawtooth', 0.04)); }
+  } catch (e) { /* audio unavailable — silent */ }
+}
+
+/* ------------------------------------------------------------------ random */
+function hashStr(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function todayKey() {
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+function newSecret() {
+  const rand = G.rnd || Math.random;
+  const pool = COLORS.map((_, i) => i);
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+  }
+  return pool.slice(0, G.N);
+}
+
+/* -------------------------------------------------------------- game flow */
+function startGame(opts) {
+  opts = opts || {};
+  stopTimer();
+  if (opts.mode) G.mode = opts.mode;
+  if (opts.N) G.N = Math.max(N_MIN, Math.min(N_MAX, opts.N));
+  G.daily = G.mode === 'daily';
+  G.rnd = null; G.dailyKey = '';
+  if (G.daily) {
+    G.N = N_DEFAULT;
+    G.dailyKey = todayKey();
+    G.rnd = mulberry32(hashStr('bottle-order-' + G.dailyKey));
+  }
+  G.secret = newSecret();
+  G.slots = new Array(G.N).fill(null);
+  G.hinted = new Array(G.N).fill(false);
+  G.tries = 0; G.history = []; G.over = false; G.won = false; G.revealed = false;
+  G.stars = 0; G.hintsLeft = HINTS_PER_GAME; G.hintsUsed = 0; G.drop = null;
+  G.maxTries = G.mode === 'challenge' ? G.N + 2 : Infinity;
+  G.timeLimit = G.mode === 'timed' ? 30 + 15 * G.N : 0;
+  G.timeLeft = G.timeLimit; G.elapsed = 0; G.startedAt = Date.now();
+  if (G.mode === 'timed') G.timer = setInterval(tick, 250);
+  if (G.daily) {
+    setMsg(STATS.dailyKey === G.dailyKey
+      ? 'Daily challenge — you already solved today in ' + STATS.dailyTries + ' tries. Play again?'
+      : 'Daily challenge — everyone gets this same order today.');
+  } else {
+    setMsg('Tap a bottle to place it, then press Check order.');
+  }
+  renderAll();
+  persistPrefs();
+  window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+function stopTimer() { if (G.timer) { clearInterval(G.timer); G.timer = null; } }
+function tick() {
+  if (G.over || G.mode !== 'timed') return;
+  const used = (Date.now() - G.startedAt) / 1000;
+  G.elapsed = used;
+  G.timeLeft = Math.max(0, G.timeLimit - used);
+  const el = document.getElementById('timer');
+  if (el) el.textContent = fmtTime(G.timeLeft);
+  if (G.timeLeft <= 0) lose('time');
+}
+function fmtTime(sec) {
+  const s = Math.max(0, Math.ceil(sec));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+
+function place(id) {
+  if (G.over) return;
+  if (G.slots.indexOf(id) !== -1) return;
+  const i = G.slots.indexOf(null);
+  if (i < 0) { setMsg('No empty slot — tap a bottle in the row to remove it.'); return; }
+  G.slots[i] = id;
+  G.drop = i;
+  sfx('place');
+  renderAll();
+}
+function removeAt(i) {
+  if (G.over || G.slots[i] === null || G.hinted[i]) return;
+  G.slots[i] = null;
+  sfx('place');
+  renderAll();
+}
+function undoLast() {
+  if (G.over) return;
+  for (let i = G.N - 1; i >= 0; i--) {
+    if (G.slots[i] !== null && !G.hinted[i]) { G.slots[i] = null; renderAll(); return; }
+  }
+}
+function clearAll() {
+  if (G.over) return;
+  for (let i = 0; i < G.N; i++) if (!G.hinted[i]) G.slots[i] = null;
+  renderAll();
+}
+function moveSlot(from, to) {
+  if (G.over || from === to) return;
+  if (G.hinted[from] || G.hinted[to]) return;
+  const a = G.slots[from], b = G.slots[to];
+  if (a === null) return;
+  G.slots[to] = a;
+  G.slots[from] = b === null ? null : b;
+  sfx('place');
+  renderAll();
+}
+function check() {
+  if (G.over) return;
+  if (G.slots.every(v => v === null)) { setMsg('Place at least one bottle first.'); return; }
+  G.tries++;
+  const guess = G.slots.slice();
+  let score = 0;
+  for (let i = 0; i < G.N; i++) if (guess[i] !== null && guess[i] === G.secret[i]) score++;
+  G.history.unshift({ guess: guess, score: score, tries: G.tries });
+  if (score === G.N) { renderAll(); return win(); }
+  sfx('check');
+  if (score === 0) shakeSlots();
+  react(score);
+  if (G.tries >= G.maxTries) return lose('tries');
+  renderAll();
+}
+function hint() {
+  if (G.over || G.hintsLeft <= 0) return;
+  const wrong = [];
+  for (let i = 0; i < G.N; i++) if (G.slots[i] !== G.secret[i]) wrong.push(i);
+  if (!wrong.length) { setMsg('Everything already matches — press Check order!'); return; }
+  const i = wrong[Math.floor(Math.random() * wrong.length)];
+  const id = G.secret[i];
+  for (let k = 0; k < G.N; k++) if (G.slots[k] === id && !G.hinted[k]) G.slots[k] = null;
+  G.slots[i] = id;
+  G.hinted[i] = true;
+  G.hintsLeft--; G.hintsUsed++;
+  G.drop = i;
+  sfx('place');
+  renderAll();
+  setMsg('Hint: position ' + (i + 1) + ' is the ' + COLORS[id].name.toLowerCase() + ' bottle. That costs one star.');
+}
+function win() {
+  if (G.over) return;
+  G.over = true; G.won = true; stopTimer();
+  if (G.mode === 'timed') G.elapsed = (Date.now() - G.startedAt) / 1000;
+  let s = 3;
+  if (G.tries > G.N) s--;
+  s -= G.hintsUsed;
+  if (G.mode === 'timed' && G.elapsed > G.timeLimit * 0.6) s--;
+  G.stars = Math.max(1, Math.min(3, s));
+
+  STATS.played++; STATS.wins++; STATS.streak++;
+  STATS.bestStreak = Math.max(STATS.bestStreak, STATS.streak);
+  const key = String(G.N);
+  if (!STATS.bestTries[key] || G.tries < STATS.bestTries[key]) STATS.bestTries[key] = G.tries;
+  if (G.daily) { STATS.dailyKey = G.dailyKey; STATS.dailyTries = G.tries; }
+  saveStats();
+
+  const w = STATS.wins;
+  let extra = '';
+  if (w === 3) extra = ' Neon skin unlocked!';
+  if (w === 6) extra = ' Pastel skin unlocked!';
+  setMsg(pick([
+    'Perfect order! Solved in ' + G.tries + ' ' + (G.tries === 1 ? 'try' : 'tries') + '.',
+    'All lined up! ' + G.tries + ' ' + (G.tries === 1 ? 'check' : 'checks') + ' — nicely done.',
+    'That is the order! ' + G.tries + ' ' + (G.tries === 1 ? 'try' : 'tries') + ' and ' + G.stars + ' star' + (G.stars === 1 ? '' : 's') + '.'
+  ]) + extra);
+  sfx('win');
+  confetti();
+  renderAll();
+}
+function lose(reason) {
+  if (G.over) return;
+  G.over = true; G.won = false; stopTimer();
+  STATS.played++; STATS.streak = 0; saveStats();
+  revealAnswer();
+  sfx('lose');
+  if (reason === 'time') setMsg("Time's up! The order is now shown — press New game to try again.");
+  else if (reason === 'tries') setMsg('Out of tries! The order is now shown — press New game to try again.');
+  else setMsg('Answer revealed. Press New game to try again.');
+  renderAll();
+}
+function revealAnswer() {
+  G.revealed = true;
+  G.slots = G.secret.slice();
+  G.hinted = new Array(G.N).fill(false);
+}
+function giveUp() { if (G.over) return; lose('giveup'); }
+
+/* --------------------------------------------------------------- mascot */
+const POOLS = {
+  zero: ['Cold! None in the right place.', 'Brr — ice cold, zero in place.', 'Nothing matches yet. Shake it up.'],
+  low:  ['Getting warm…', 'A couple are in place.', 'Warming up. Keep going.'],
+  high: ['Hot! You are close.', 'Nearly there — keep that order.', 'Very warm now.'],
+  near: ['So close! One away.', 'One bottle off!', 'So close — swap one and check.']
+};
+function pick(arr) {
+  let i = Math.floor(Math.random() * arr.length);
+  if (arr.length > 1 && i === G.msgIdx) i = (i + 1) % arr.length;
+  G.msgIdx = i;
+  return arr[i];
+}
+function react(score) {
+  let pool;
+  if (score === 0) pool = POOLS.zero;
+  else if (score === G.N - 1) pool = POOLS.near;
+  else if (score < G.N / 2) pool = POOLS.low;
+  else pool = POOLS.high;
+  setMsg(pick(pool));
+}
+function setMsg(text) {
+  const el = document.getElementById('mascotText');
+  if (el) el.textContent = text;
+}
+
+/* -------------------------------------------------------------- rendering */
+function bottleSVG(id) {
+  const hex = COLORS[id].hex;
+  return '<svg class="bottle" viewBox="0 0 40 64" aria-hidden="true" focusable="false">' +
+    '<ellipse cx="20" cy="60.5" rx="12" ry="2.6" fill="#000" opacity=".18"/>' +
+    '<path d="M16.5 11h7v8.5c0 3.2 7.5 4.6 7.5 11.5V54c0 3.4-2.6 6-6 6H15c-3.4 0-6-2.6-6-6V31c0-6.9 7.5-8.3 7.5-11.5z" fill="' + hex + '"/>' +
+    '<path d="M16.5 11h7v8.5c0 3.2 7.5 4.6 7.5 11.5V54c0 3.4-2.6 6-6 6H15c-3.4 0-6-2.6-6-6V31c0-6.9 7.5-8.3 7.5-11.5z" fill="url(#bottleGlass)"/>' +
+    '<rect x="16" y="3" width="8" height="9" rx="2" fill="#b07a3c"/>' +
+    '<rect x="16" y="3" width="8" height="3" rx="1.5" fill="#8d5f2c"/>' +
+    '<rect x="13.5" y="31" width="3" height="18" rx="1.5" fill="#fff" opacity=".38"/>' +
+    '<g class="num"><circle cx="20" cy="45" r="7.6" fill="rgba(0,0,0,.55)"/>' +
+    '<text x="20" y="48.4" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">' + LABELS[id] + '</text></g>' +
+    '</svg>';
+}
+function renderAll() {
+  document.documentElement.dataset.theme = G.theme;
+  document.body.dataset.skin = G.skin;
+  document.body.classList.toggle('nums-off', !G.nums);
+  renderSlots();
+  renderPalette();
+  renderHistory();
+  renderControls();
+}
+function renderSlots() {
+  const el = document.getElementById('slots');
+  el.innerHTML = G.slots.map((id, i) => {
+    const hint = G.hinted[i] && !G.revealed;
+    const label = 'Position ' + (i + 1) + ', ' +
+      (id === null ? 'empty' : COLORS[id].name + ' bottle') +
+      (hint ? ', hinted and locked' : '');
+    let cls = 'slot';
+    if (id === null) cls += ' empty';
+    if (G.hinted[i]) cls += ' hinted';
+    if (G.revealed) cls += ' revealed';
+    if (G.drop === i) cls += ' drop';
+    let inner;
+    if (id === null) inner = '<span class="ph" aria-hidden="true">+</span>';
+    else inner = bottleSVG(id) + (hint ? '<span class="lock" aria-hidden="true">✓</span>' : '');
+    return '<div class="' + cls + '" data-i="' + i + '" role="button" tabindex="' + (G.over ? -1 : 0) + '" aria-label="' + label + '">' +
+      inner + '<span class="pos" aria-hidden="true">' + (i + 1) + '</span></div>';
+  }).join('');
+  G.drop = null;
+}
+function renderPalette() {
+  const placed = new Set(G.slots.filter(v => v !== null));
+  document.getElementById('palette').innerHTML = COLORS.map((c, id) => {
+    const dis = G.over || placed.has(id);
+    return '<button class="pal" data-id="' + id + '"' + (dis ? ' disabled' : '') +
+      ' aria-label="Place ' + c.name + ' bottle (key ' + LABELS[id] + ')">' +
+      bottleSVG(id) + '<span class="key" aria-hidden="true">' + LABELS[id] + '</span></button>';
+  }).join('');
+}
+function renderHistory() {
+  const el = document.getElementById('history');
+  const cnt = document.getElementById('histCount');
+  cnt.textContent = G.history.length ? G.history.length + (G.history.length === 1 ? ' guess' : ' guesses') : '';
+  if (!G.history.length) {
+    el.innerHTML = '<p class="empty">Your guesses will appear here, newest first.</p>';
+    return;
+  }
+  el.innerHTML = G.history.map((h, idx) =>
+    '<div class="hrow' + (idx === 0 ? ' top-row' : '') + '"><div class="hguard">' +
+    h.guess.map(id => id === null ? '<span class="hgap" aria-hidden="true"></span>' : '<span class="hb">' + bottleSVG(id) + '</span>').join('') +
+    '</div><span class="hscore">' + h.score + '/' + G.N + '</span></div>'
+  ).join('');
+}
+function renderControls() {
+  document.getElementById('nVal').textContent = G.N;
+  const dailyLock = G.mode === 'daily';
+  document.getElementById('nMinus').disabled = dailyLock || G.N <= N_MIN;
+  document.getElementById('nPlus').disabled = dailyLock || G.N >= N_MAX;
+
+  document.querySelectorAll('.modes button').forEach(b =>
+    b.setAttribute('aria-pressed', String(b.dataset.mode === G.mode)));
+
+  document.getElementById('tries').textContent =
+    G.mode === 'challenge' ? 'Tries ' + G.tries + '/' + G.maxTries : 'Tries ' + G.tries;
+  document.getElementById('timeWrap').hidden = G.mode !== 'timed';
+  if (G.mode === 'timed') document.getElementById('timer').textContent = fmtTime(G.timeLeft);
+  document.getElementById('hintInfo').textContent = 'Hints ' + G.hintsLeft + '/' + HINTS_PER_GAME;
+
+  document.getElementById('btnCheck').disabled = G.over;
+  document.getElementById('btnUndo').disabled = G.over;
+  document.getElementById('btnClear').disabled = G.over;
+  document.getElementById('btnGiveUp').disabled = G.over;
+  const bh = document.getElementById('btnHint');
+  bh.disabled = G.over || G.hintsLeft <= 0;
+  bh.textContent = 'Hint (' + G.hintsLeft + ')';
+
+  document.getElementById('btnNums').setAttribute('aria-pressed', String(G.nums));
+  document.getElementById('btnTheme').textContent = G.theme === 'day' ? '☾' : '☀';
+  document.getElementById('btnSound').textContent = G.muted ? '🔇' : '🔊';
+  document.getElementById('btnSound').setAttribute('aria-pressed', String(!G.muted));
+
+  const res = document.getElementById('result');
+  if (G.over) {
+    res.hidden = false;
+    if (G.won) {
+      res.textContent = '★'.repeat(G.stars) + '☆'.repeat(3 - G.stars) + '  ' + G.tries + (G.tries === 1 ? ' try' : ' tries');
+    } else {
+      res.textContent = 'Answer revealed';
+    }
+  } else {
+    res.hidden = true;
+  }
+}
+function shakeSlots() {
+  const el = document.getElementById('slots');
+  el.classList.remove('shake');
+  void el.offsetWidth;
+  el.classList.add('shake');
+  setTimeout(() => el.classList.remove('shake'), 460);
+}
+
+/* ---------------------------------------------------------------- effects */
+function confetti() {
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cv = document.getElementById('confetti');
+  if (!cv || !cv.getContext) return;
+  const ctx = cv.getContext('2d');
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = window.innerWidth, H = window.innerHeight;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const cols = COLORS.map(c => c.hex);
+  const parts = [];
+  for (let i = 0; i < 140; i++) {
+    parts.push({
+      x: W / 2 + (Math.random() - 0.5) * W * 0.5,
+      y: H * 0.32 + (Math.random() - 0.5) * 60,
+      vx: (Math.random() - 0.5) * 7.5,
+      vy: -Math.random() * 9 - 2,
+      r: 3 + Math.random() * 5,
+      a: Math.random() * Math.PI,
+      va: (Math.random() - 0.5) * 0.32,
+      c: cols[Math.floor(Math.random() * cols.length)]
+    });
+  }
+  const t0 = performance.now();
+  cancelAnimationFrame(confetti.raf);
+  function frame(t) {
+    const dt = (t - t0) / 1000;
+    ctx.clearRect(0, 0, W, H);
+    const life = Math.max(0, 1 - dt / 2.6);
+    for (const p of parts) {
+      p.vy += 0.22; p.x += p.vx; p.y += p.vy; p.a += p.va;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.globalAlpha = life;
+      ctx.fillStyle = p.c; ctx.fillRect(-p.r, -p.r * 0.5, p.r * 2, p.r);
+      ctx.restore();
+    }
+    if (dt < 2.6) confetti.raf = requestAnimationFrame(frame);
+    else ctx.clearRect(0, 0, W, H);
+  }
+  confetti.raf = requestAnimationFrame(frame);
+}
+
+/* ------------------------------------------------------------ drag & drop */
+function slotAtPoint(x, y) {
+  const el = document.elementFromPoint(x, y);
+  return el ? el.closest('.slot') : null;
+}
+function startDrag(e, slot) {
+  const i = Number(slot.dataset.i);
+  if (G.over || G.revealed || G.hinted[i] || G.slots[i] === null) return;
+  drag = { i: i, x: e.clientX, y: e.clientY, moved: false, ghost: null, slot: slot };
+}
+function moveDrag(e) {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) < 8) return;
+  if (!drag.moved) {
+    drag.moved = true;
+    drag.slot.classList.add('dragging');
+    const g = document.createElement('div');
+    g.innerHTML = bottleSVG(G.slots[drag.i]);
+    g.style.cssText = 'position:fixed;z-index:60;pointer-events:none;width:44px;height:70px;transform:translate(-50%,-50%);filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))';
+    g.firstChild.style.cssText = 'width:44px;height:70px';
+    document.body.appendChild(g);
+    drag.ghost = g;
+  }
+  drag.ghost.style.left = e.clientX + 'px';
+  drag.ghost.style.top = e.clientY + 'px';
+  if (e.cancelable) e.preventDefault();
+}
+function endDrag(e) {
+  if (!drag) return;
+  const d = drag;
+  drag = null;
+  if (d.ghost && d.ghost.parentNode) d.ghost.parentNode.removeChild(d.ghost);
+  d.slot.classList.remove('dragging');
+  if (!d.moved) return;
+  suppressClick = true;
+  setTimeout(() => { suppressClick = false; }, 60);
+  const target = slotAtPoint(e.clientX, e.clientY);
+  if (target) {
+    const to = Number(target.dataset.i);
+    if (!G.hinted[to]) moveSlot(d.i, to);
+  }
+}
+
+/* ----------------------------------------------------------------- modals */
+function openModal(title, html) {
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalBody').innerHTML = html;
+  document.getElementById('overlay').hidden = false;
+  document.getElementById('modalClose').focus();
+}
+function closeModal() { document.getElementById('overlay').hidden = true; }
+function isModalOpen() { return !document.getElementById('overlay').hidden; }
+
+function helpHTML() {
+  return '<h3>Line up six bottles — but in the right order.</h3>' +
+    '<ul>' +
+    '<li>The game hides a secret order of coloured bottles. <b>Positions count from the left</b> (1, 2, 3 …).</li>' +
+    '<li>Tap a bottle in the palette to put it in the next empty slot. Tap a placed bottle to take it out again.</li>' +
+    '<li>You can drag bottles between slots to swap or move them.</li>' +
+    '<li>Press <b>Check order</b> to be told <b>how many</b> bottles are in the right position — never which ones. You may check a partial line-up.</li>' +
+    '<li>Win by getting every position right. Your tries are counted; every guess is kept in the history, newest first.</li>' +
+    '</ul>' +
+    '<p><b>Modes.</b> Classic: unlimited tries. Challenge: only ' + 'N + 2 tries. Timed: ' + '30 + 15×N seconds. Daily: one seeded order for everyone, same day, 6 bottles.</p>' +
+    '<p><b>Stars.</b> Start at three stars. Lose one for each hint used, one if you check more times than there are bottles, and in Timed mode one if you use more than 60% of the clock. Never fewer than one.</p>' +
+    '<p><b>Hint</b> locks one correct bottle in its position (two per game). <b>Give up</b> reveals the order.</p>' +
+    '<p><b>Keys.</b> <b>1–9</b> and <b>0</b> place bottles, <b>Backspace</b> removes the last one, <b>Enter</b> checks.</p>' +
+    '<p>Win 3 games to unlock the Neon skin, 6 games for Pastel. Numbers on the bottles (the <b>123</b> button) are there for colour-blind players.</p>';
+}
+function statsHTML() {
+  const s = STATS;
+  const rate = s.played ? Math.round((s.wins / s.played) * 100) : 0;
+  const keys = Object.keys(s.bestTries).map(Number).sort((a, b) => a - b);
+  const best = keys.length
+    ? '<p><b>Best tries by bottles:</b> ' + keys.map(n => n + ' → ' + s.bestTries[n]).join(' · ') + '</p>'
+    : '';
+  const daily = s.dailyKey === todayKey()
+    ? '<p><b>Daily:</b> solved today in ' + s.dailyTries + ' ' + (s.dailyTries === 1 ? 'try' : 'tries') + '.</p>'
+    : '<p><b>Daily:</b> not solved yet today.</p>';
+  return '<h3>Your record</h3>' +
+    '<div class="stats-grid">' +
+    '<div class="stat"><b>' + s.played + '</b><span>Played</span></div>' +
+    '<div class="stat"><b>' + s.wins + '</b><span>Won</span></div>' +
+    '<div class="stat"><b>' + rate + '%</b><span>Win rate</span></div>' +
+    '<div class="stat"><b>' + s.streak + '</b><span>Current streak</span></div>' +
+    '<div class="stat"><b>' + s.bestStreak + '</b><span>Best streak</span></div>' +
+    '<div class="stat"><b>' + s.wins + '</b><span>Wins to skins</span></div>' +
+    '</div>' + best + daily +
+    '<p style="color:var(--muted);font-size:12px">Stats are stored only on this device.</p>';
+}
+function skinsHTML() {
+  const w = STATS.wins;
+  return '<h3>Bottle skins</h3>' +
+    '<p>You have ' + w + ' win' + (w === 1 ? '' : 's') + '. Neon unlocks at 3, Pastel at 6.</p>' +
+    '<div class="skins">' + SKINS.map(sk => {
+      const ok = w >= sk.req;
+      const prev = '<span class="prev" style="filter:' +
+        (sk.id === 'neon' ? 'saturate(1.9) brightness(1.18)' : sk.id === 'pastel' ? 'saturate(.55) brightness(1.22)' : 'none') +
+        '">' + bottleSVG(0) + bottleSVG(5) + bottleSVG(1) + '</span>';
+      return '<button class="skin" data-skin="' + sk.id + '" aria-pressed="' + (G.skin === sk.id) + '"' + (ok ? '' : ' disabled') + '>' +
+        prev + '<span class="nm">' + sk.name + '</span>' +
+        '<span class="req">' + (ok ? (G.skin === sk.id ? 'In use' : 'Tap to use') : sk.req + ' wins') + '</span></button>';
+    }).join('') + '</div>';
+}
+function openSkins() {
+  openModal('Unlockables', skinsHTML());
+  document.querySelectorAll('#modalBody .skin').forEach(b => {
+    b.addEventListener('click', () => { selectSkin(b.dataset.skin); openSkins(); });
+  });
+}
+function selectSkin(id) {
+  const sk = SKINS.find(s => s.id === id);
+  if (!sk || STATS.wins < sk.req) return;
+  G.skin = id;
+  persistPrefs();
+  renderAll();
+}
+
+/* ------------------------------------------------------------------ prefs */
+function persistPrefs() {
+  store.set('bo_prefs', { N: G.N, mode: G.mode === 'daily' ? 'classic' : G.mode, skin: G.skin, nums: G.nums });
+  store.set('bo_sound', G.muted);
+  store.set('bo_theme', G.theme);
+}
+function applyPrefs() {
+  const p = store.get('bo_prefs', null);
+  if (p && typeof p === 'object') {
+    if (typeof p.N === 'number') G.N = Math.max(N_MIN, Math.min(N_MAX, p.N));
+    if (MODES.indexOf(p.mode) !== -1 && p.mode !== 'daily') G.mode = p.mode;
+    if (typeof p.nums === 'boolean') G.nums = p.nums;
+    if (typeof p.skin === 'string') G.skin = p.skin;
+  }
+  if (store.get('bo_sound', null) === false) G.muted = false;
+  const th = store.get('bo_theme', null);
+  if (th === 'day' || th === 'night') G.theme = th;
+  else {
+    const h = new Date().getHours();
+    G.theme = (h >= 7 && h < 19) ? 'day' : 'night';
+  }
+  const w = STATS.wins;
+  const sk = SKINS.find(s => s.id === G.skin);
+  if (!sk || w < sk.req) G.skin = 'glass';
+}
+
+/* ---------------------------------------------------------------- keyboard */
+function onKey(e) {
+  if (isModalOpen()) {
+    if (e.key === 'Escape') closeModal();
+    return;
+  }
+  const tag = (e.target && e.target.tagName) || '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key >= '0' && e.key <= '9') {
+    const id = e.key === '0' ? 9 : Number(e.key) - 1;
+    place(id);
+    e.preventDefault();
+  } else if (e.key === 'Backspace') {
+    undoLast();
+    e.preventDefault();
+  } else if (e.key === 'Enter') {
+    if (tag === 'BUTTON') return; // let the focused button act
+    check();
+    e.preventDefault();
+  } else if (e.key === ' ' && e.target && e.target.classList && e.target.classList.contains('slot')) {
+    removeAt(Number(e.target.dataset.i));
+    e.preventDefault();
+  } else if (e.key === 'Escape') {
+    closeModal();
+  }
+}
+
+/* -------------------------------------------------------------------- init */
+function bind() {
+  document.querySelectorAll('.modes button').forEach(b => {
+    b.addEventListener('click', () => {
+      if (G.mode === b.dataset.mode && !G.over) return;
+      startGame({ mode: b.dataset.mode });
+    });
+  });
+  document.getElementById('nMinus').addEventListener('click', () => { if (G.mode !== 'daily') startGame({ mode: G.mode === 'daily' ? 'classic' : G.mode, N: G.N - 1 }); });
+  document.getElementById('nPlus').addEventListener('click', () => { if (G.mode !== 'daily') startGame({ mode: G.mode === 'daily' ? 'classic' : G.mode, N: G.N + 1 }); });
+
+  document.getElementById('btnCheck').addEventListener('click', check);
+  document.getElementById('btnUndo').addEventListener('click', undoLast);
+  document.getElementById('btnClear').addEventListener('click', clearAll);
+  document.getElementById('btnHint').addEventListener('click', hint);
+  document.getElementById('btnGiveUp').addEventListener('click', giveUp);
+  document.getElementById('btnNew').addEventListener('click', () => startGame({ mode: G.mode }));
+
+  document.getElementById('btnTheme').addEventListener('click', () => {
+    G.theme = G.theme === 'day' ? 'night' : 'day';
+    persistPrefs();
+    renderAll();
+  });
+  document.getElementById('btnSound').addEventListener('click', () => {
+    G.muted = !G.muted;
+    persistPrefs();
+    renderAll();
+    if (!G.muted) sfx('place');
+  });
+  document.getElementById('btnHelp').addEventListener('click', () => openModal('How to play', helpHTML()));
+  document.getElementById('btnStats').addEventListener('click', () => openModal('Statistics', statsHTML()));
+  document.getElementById('btnSkins').addEventListener('click', openSkins);
+  document.getElementById('btnNums').addEventListener('click', () => { G.nums = !G.nums; persistPrefs(); renderAll(); });
+
+  document.getElementById('modalClose').addEventListener('click', closeModal);
+  document.getElementById('overlay').addEventListener('click', e => { if (e.target.id === 'overlay') closeModal(); });
+  document.addEventListener('keydown', onKey);
+
+  // palette (delegated)
+  document.getElementById('palette').addEventListener('click', e => {
+    const b = e.target.closest('.pal');
+    if (!b || b.disabled) return;
+    place(Number(b.dataset.id));
+    b.blur();
+  });
+
+  // slots (delegated): click removes, pointer drags swap
+  const slots = document.getElementById('slots');
+  slots.addEventListener('click', e => {
+    const s = e.target.closest('.slot');
+    if (!s) return;
+    if (suppressClick) { suppressClick = false; return; }
+    removeAt(Number(s.dataset.i));
+  });
+  slots.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const s = e.target.closest('.slot');
+    if (!s) return;
+    startDrag(e, s);
+  });
+  slots.addEventListener('pointermove', e => {
+    if (!drag) return;
+    moveDrag(e);
+  });
+  slots.addEventListener('pointerup', e => endDrag(e));
+  slots.addEventListener('pointercancel', e => {
+    if (drag) {
+      if (drag.ghost && drag.ghost.parentNode) drag.ghost.parentNode.removeChild(drag.ghost);
+      drag.slot.classList.remove('dragging');
+    }
+    drag = null;
+  });
+  slots.addEventListener('keydown', e => {
+    if (e.key === ' ' || e.key === 'Enter') {
+      const s = e.target.closest('.slot');
+      if (!s) return;
+      e.stopPropagation();
+      if (e.key === ' ') { removeAt(Number(s.dataset.i)); e.preventDefault(); }
+    }
+  });
+}
+
+function init() {
+  loadStats();
+  applyPrefs();
+  bind();
+  startGame({});
+  if (!store.get('bo_seen_help', null)) {
+    openModal('How to play', helpHTML());
+    store.set('bo_seen_help', true);
+  }
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();
+
+// Test hook — read-only window handle for automated checks (the secret stays in memory).
+window.__bottleOrder = { G: G, STATS: STATS };
+</script>
+</body>
+</html>
