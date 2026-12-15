@@ -437,12 +437,14 @@ function todayKey() {
 }
 function newSecret() {
   const rand = G.rnd || Math.random;
-  const pool = COLORS.map((_, i) => i);
+  // the order uses exactly as many bottles as there are positions:
+  // one set of N bottles, each appearing once
+  const pool = COLORS.slice(0, G.N).map((_, i) => i);
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
     const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
   }
-  return pool.slice(0, G.N);
+  return pool;
 }
 
 /* -------------------------------------------------------------- game flow */
@@ -496,6 +498,7 @@ function fmtTime(sec) {
 
 function place(id) {
   if (G.over) return;
+  if (!(id >= 0 && id < G.N)) return; // only the bottles in this order exist
   if (G.slots.indexOf(id) !== -1) return;
   const i = G.slots.indexOf(null);
   if (i < 0) { setMsg('No empty slot — tap a bottle in the row to remove it.'); return; }
@@ -681,7 +684,7 @@ function renderSlots() {
 }
 function renderPalette() {
   const placed = new Set(G.slots.filter(v => v !== null));
-  document.getElementById('palette').innerHTML = COLORS.map((c, id) => {
+  document.getElementById('palette').innerHTML = COLORS.slice(0, G.N).map((c, id) => {
     const dis = G.over || placed.has(id);
     return '<button class="pal" data-id="' + id + '"' + (dis ? ' disabled' : '') +
       ' aria-label="Place ' + c.name + ' bottle (key ' + LABELS[id] + ')">' +
@@ -847,9 +850,10 @@ function closeModal() { document.getElementById('overlay').hidden = true; }
 function isModalOpen() { return !document.getElementById('overlay').hidden; }
 
 function helpHTML() {
-  return '<h3>Line up six bottles — but in the right order.</h3>' +
+  return '<h3>Line up ' + G.N + ' bottles — but in the right order.</h3>' +
     '<ul>' +
     '<li>The game hides a secret order of coloured bottles. <b>Positions count from the left</b> (1, 2, 3 …).</li>' +
+    '<li>The game has exactly as many bottles as the order has places — every bottle is used once, no spares.</li>' +
     '<li>Tap a bottle in the palette to put it in the next empty slot. Tap a placed bottle to take it out again.</li>' +
     '<li>You can drag bottles between slots to swap or move them.</li>' +
     '<li>Press <b>Check order</b> to be told <b>how many</b> bottles are in the right position — never which ones. You may check a partial line-up.</li>' +
@@ -890,7 +894,7 @@ function skinsHTML() {
       const ok = w >= sk.req;
       const prev = '<span class="prev" style="filter:' +
         (sk.id === 'neon' ? 'saturate(1.9) brightness(1.18)' : sk.id === 'pastel' ? 'saturate(.55) brightness(1.22)' : 'none') +
-        '">' + bottleSVG(0) + bottleSVG(5) + bottleSVG(1) + '</span>';
+        '">' + bottleSVG(0) + bottleSVG(Math.floor((G.N - 1) / 2)) + bottleSVG(G.N - 1) + '</span>';
       return '<button class="skin" data-skin="' + sk.id + '" aria-pressed="' + (G.skin === sk.id) + '"' + (ok ? '' : ' disabled') + '>' +
         prev + '<span class="nm">' + sk.name + '</span>' +
         '<span class="req">' + (ok ? (G.skin === sk.id ? 'In use' : 'Tap to use') : sk.req + ' wins') + '</span></button>';
